@@ -1,0 +1,696 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Picker</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=Syne+Mono&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #f5f0e8;
+    --card: #ffffff;
+    --ink: #1a1410;
+    --accent: #d4380d;
+    --accent2: #faad14;
+    --muted: #9e9087;
+    --border: #ddd5c8;
+    --slot-h: 72px;
+    --visible: 5;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: 'Syne Mono', monospace;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 40px 20px 60px;
+    gap: 28px;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 100;
+  }
+
+  header { text-align: center; }
+
+  h1 {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: clamp(48px, 10vw, 80px);
+    letter-spacing: -2px;
+    line-height: 1;
+    color: var(--ink);
+  }
+  h1 span { color: var(--accent); }
+
+  .tagline {
+    font-size: 11px;
+    letter-spacing: 4px;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-top: 6px;
+  }
+
+  .machine {
+    width: 100%;
+    max-width: 440px;
+    background: var(--ink);
+    border-radius: 16px;
+    padding: 24px;
+    box-shadow: 0 8px 0 #0a0806, 0 12px 40px rgba(0,0,0,0.25);
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .machine-top {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+  }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: #333; }
+  .dot:nth-child(2) { background: var(--accent2); }
+
+  .reel-wrap {
+    position: relative;
+    height: calc(var(--slot-h) * var(--visible));
+    overflow: hidden;
+    border-radius: 8px;
+    background: #111;
+    border: 2px solid #2a2a2a;
+  }
+  .reel-wrap::before,
+  .reel-wrap::after {
+    content: '';
+    position: absolute;
+    left: 0; right: 0;
+    height: 35%;
+    z-index: 10;
+    pointer-events: none;
+  }
+  .reel-wrap::before { top: 0; background: linear-gradient(to bottom, #111, transparent); }
+  .reel-wrap::after  { bottom: 0; background: linear-gradient(to top, #111, transparent); }
+
+  .winner-bar {
+    position: absolute;
+    left: 0; right: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    height: var(--slot-h);
+    z-index: 5;
+    border-top: 2px solid var(--accent);
+    border-bottom: 2px solid var(--accent);
+    background: rgba(212,56,13,0.08);
+    pointer-events: none;
+  }
+
+  .reel {
+    position: absolute;
+    left: 0; right: 0;
+    top: 0;
+  }
+
+  .slot-item {
+    height: var(--slot-h);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: clamp(16px, 4vw, 22px);
+    color: #3b6fd4;
+    padding: 0 20px;
+    text-align: center;
+    user-select: none;
+  }
+  .slot-item.lit {
+    color: #ffffff;
+    font-size: clamp(18px, 4.5vw, 26px);
+  }
+
+  /* Controls row */
+  .controls-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .duration-label {
+    font-size: 11px;
+    letter-spacing: 2px;
+    color: #888;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  .duration-input {
+    width: 62px;
+    background: #1e1e1e;
+    border: 1px solid #333;
+    border-radius: 6px;
+    color: #fff;
+    font-family: 'Syne Mono', monospace;
+    font-size: 14px;
+    padding: 6px 8px;
+    outline: none;
+    text-align: center;
+    transition: border-color 0.2s;
+  }
+  .duration-input:focus { border-color: var(--accent2); }
+  .duration-unit {
+    font-size: 11px;
+    color: #666;
+    letter-spacing: 1px;
+    white-space: nowrap;
+  }
+
+  .stop-btn {
+    margin-left: auto;
+    padding: 7px 14px;
+    background: transparent;
+    color: #555;
+    border: 1px solid #333;
+    border-radius: 6px;
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 12px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    cursor: not-allowed;
+    transition: all 0.15s;
+    white-space: nowrap;
+  }
+  .stop-btn.active {
+    color: #fff;
+    border-color: var(--accent2);
+    background: rgba(250,173,20,0.15);
+    cursor: pointer;
+  }
+  .stop-btn.active:hover {
+    background: var(--accent2);
+    color: #000;
+  }
+
+  /* Spin button */
+  .spin-btn {
+    width: 100%;
+    padding: 16px;
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 20px;
+    letter-spacing: 2px;
+    cursor: pointer;
+    box-shadow: 0 4px 0 #7a1d06;
+    position: relative;
+    top: 0;
+    transition: top 0.1s, box-shadow 0.1s, background 0.15s;
+    text-transform: uppercase;
+  }
+  .spin-btn:hover:not(:disabled) { background: #e8421a; top: -2px; box-shadow: 0 6px 0 #7a1d06; }
+  .spin-btn:active:not(:disabled) { top: 3px; box-shadow: 0 1px 0 #7a1d06; }
+  .spin-btn:disabled { background: #333; color: #555; box-shadow: none; cursor: not-allowed; top: 0; }
+
+  /* Winner box */
+  .winner-box {
+    width: 100%;
+    border-radius: 8px;
+    padding: 14px 16px;
+    background: #0d1f0d;
+    border: 1px solid #1a3d1a;
+    text-align: center;
+    min-height: 52px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+  }
+  .winner-label {
+    font-size: 9px;
+    letter-spacing: 4px;
+    color: #3a7a3a;
+    text-transform: uppercase;
+  }
+  .winner-name {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: clamp(20px, 5vw, 30px);
+    color: #4ade80;
+    letter-spacing: 1px;
+    word-break: break-word;
+  }
+  .winner-placeholder {
+    font-size: 12px;
+    color: #2a4a2a;
+    letter-spacing: 2px;
+  }
+  @keyframes winnerReveal {
+    0%   { opacity: 0; transform: scale(0.8); }
+    100% { opacity: 1; transform: scale(1); }
+  }
+  .winner-name.reveal { animation: winnerReveal 0.4s cubic-bezier(0.22,1,0.36,1); }
+
+  /* Panel */
+  .panel {
+    width: 100%;
+    max-width: 440px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  .panel-header {
+    padding: 12px 16px;
+    font-size: 10px;
+    letter-spacing: 4px;
+    text-transform: uppercase;
+    color: var(--muted);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .item-count {
+    background: var(--ink);
+    color: var(--bg);
+    font-size: 10px;
+    padding: 2px 8px;
+    border-radius: 20px;
+  }
+  .add-row {
+    display: flex;
+    border-bottom: 1px solid var(--border);
+  }
+  input[type="text"] {
+    flex: 1;
+    border: none;
+    outline: none;
+    padding: 12px 16px;
+    font-family: 'Syne Mono', monospace;
+    font-size: 13px;
+    color: var(--ink);
+    background: transparent;
+  }
+  input[type="text"]::placeholder { color: var(--border); }
+  .add-btn {
+    padding: 12px 20px;
+    background: var(--ink);
+    color: var(--bg);
+    border: none;
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 13px;
+    cursor: pointer;
+    letter-spacing: 1px;
+    transition: background 0.15s;
+  }
+  .add-btn:hover { background: var(--accent); }
+
+  .items-list { max-height: 220px; overflow-y: auto; }
+  .items-list::-webkit-scrollbar { width: 4px; }
+  .items-list::-webkit-scrollbar-thumb { background: var(--border); }
+
+  .list-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--border);
+    font-size: 13px;
+  }
+  .list-item:last-child { border-bottom: none; }
+  .list-item-name {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--ink);
+  }
+  .remove-btn {
+    background: none;
+    border: none;
+    color: var(--border);
+    font-size: 18px;
+    cursor: pointer;
+    padding: 0 4px;
+    line-height: 1;
+    transition: color 0.15s;
+    flex-shrink: 0;
+  }
+  .remove-btn:hover { color: var(--accent); }
+  .empty-msg {
+    padding: 24px 16px;
+    text-align: center;
+    font-size: 12px;
+    color: var(--muted);
+    letter-spacing: 2px;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>PICK<span>.</span></h1>
+  <div class="tagline">Spin to decide</div>
+</header>
+
+<div class="machine">
+  <div class="machine-top">
+    <div class="dot"></div>
+    <div class="dot"></div>
+    <div class="dot"></div>
+  </div>
+
+  <div class="reel-wrap">
+    <div class="winner-bar"></div>
+    <div class="reel" id="reel"></div>
+  </div>
+
+  <div class="controls-row">
+    <span class="duration-label">Spin for</span>
+    <input class="duration-input" type="number" id="durationInput" value="3" min="0" max="60" oninput="onDurChange()" />
+    <span class="duration-unit">sec (0 = ∞)</span>
+    <button class="stop-btn" id="stopBtn" onclick="stopSpin()">Stop</button>
+  </div>
+
+  <button class="spin-btn" id="spinBtn" onclick="spin()" disabled>SPIN</button>
+
+  <div class="winner-box" id="winnerBox">
+    <span class="winner-placeholder">— winner appears here —</span>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-header">
+    <span>Items</span>
+    <span class="item-count" id="itemCount">0</span>
+  </div>
+  <div class="add-row">
+    <input type="text" id="itemInput" placeholder="Add an item..." maxlength="60" />
+    <button class="add-btn" onclick="addItem()">ADD</button>
+  </div>
+  <div class="items-list" id="itemsList">
+    <div class="empty-msg">No items yet</div>
+  </div>
+</div>
+
+<script>
+  // ── Constants ────────────────────────────────────────────────────────────────
+  var SLOT_H      = 72;
+  var VISIBLE     = 5;
+  var CENTER      = 2;          // center visible row index
+  var TOP_SPEED   = 8;          // px per frame at full speed (infinite mode)
+  var DECEL_SLOTS = 20;         // slots to travel during deceleration
+
+  // ── State ────────────────────────────────────────────────────────────────────
+  var items      = [];
+  var spinning   = false;
+  var stopping   = false;       // true when decelerating in infinite mode
+  var currentY   = 0;           // current reel scroll position in px
+  var animId     = null;
+  var stripLen   = 0;           // length of current reel strip
+
+  // ── DOM ──────────────────────────────────────────────────────────────────────
+  var reelEl    = document.getElementById('reel');
+  var spinBtn   = document.getElementById('spinBtn');
+  var stopBtn   = document.getElementById('stopBtn');
+  var itemInput = document.getElementById('itemInput');
+  var listEl    = document.getElementById('itemsList');
+  var countEl   = document.getElementById('itemCount');
+  var winnerBox = document.getElementById('winnerBox');
+  var durInput  = document.getElementById('durationInput');
+
+  itemInput.addEventListener('keydown', function(e) {
+    if (e.key === 'Enter') addItem();
+  });
+
+  // ── Duration change ──────────────────────────────────────────────────────────
+  function onDurChange() {
+    var v = parseFloat(durInput.value);
+    stopBtn.classList.toggle('active', v === 0 && spinning);
+  }
+
+  // ── Add / Remove ─────────────────────────────────────────────────────────────
+  function addItem() {
+    var val = itemInput.value.trim();
+    if (!val) return;
+    items.push(val);
+    itemInput.value = '';
+    itemInput.focus();
+    renderList();
+    spinBtn.disabled = items.length < 2 || spinning;
+  }
+
+  function removeItem(idx) {
+    items.splice(idx, 1);
+    renderList();
+    spinBtn.disabled = items.length < 2 || spinning;
+  }
+
+  function renderList() {
+    countEl.textContent = items.length;
+    if (items.length === 0) {
+      listEl.innerHTML = '<div class="empty-msg">No items yet</div>';
+      return;
+    }
+    var html = '';
+    for (var i = 0; i < items.length; i++) {
+      var safe = items[i].replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+      html += '<div class="list-item">'
+            +   '<span class="list-item-name">' + safe + '</span>'
+            +   '<button class="remove-btn" onclick="removeItem(' + i + ')">&#215;</button>'
+            + '</div>';
+    }
+    listEl.innerHTML = html;
+  }
+
+  // ── Build reel strip ─────────────────────────────────────────────────────────
+  // minSlots: minimum number of slots the strip must have
+  function buildStrip(minSlots) {
+    var n = items.length;
+    // Round up to a multiple of n, then add some buffer
+    var count = Math.ceil(minSlots / n) * n + n * 4;
+    reelEl.innerHTML = '';
+    for (var i = 0; i < count; i++) {
+      var div = document.createElement('div');
+      div.className = 'slot-item';
+      div.textContent = items[i % n];
+      reelEl.appendChild(div);
+    }
+    stripLen = count;
+    // Start: slot[CENTER] in center of viewport → Y = 0
+    currentY = 0;
+    reelEl.style.transform = 'translateY(0)';
+  }
+
+  // ── Highlight center slot ────────────────────────────────────────────────────
+  function highlightCenter(y) {
+    // When scrolled by y px, center row shows slot at: y/SLOT_H + CENTER
+    var litIdx = Math.round(y / SLOT_H + CENTER);
+    var slots  = reelEl.children;
+    for (var i = 0; i < slots.length; i++) {
+      slots[i].classList.toggle('lit', i === litIdx);
+    }
+  }
+
+  // ── Get winner text from center slot ─────────────────────────────────────────
+  function getWinnerText(y) {
+    var litIdx = Math.round(y / SLOT_H + CENTER);
+    var slots  = reelEl.children;
+    if (slots[litIdx]) return slots[litIdx].textContent;
+    return items[0];
+  }
+
+  // ── SPIN ─────────────────────────────────────────────────────────────────────
+  function spin() {
+    if (spinning || items.length < 2) return;
+    spinning  = true;
+    stopping  = false;
+    spinBtn.disabled = true;
+    winnerBox.innerHTML = '<span class="winner-placeholder">— spinning... —</span>';
+
+    var secs    = parseFloat(durInput.value) || 0;
+    var infinite = secs === 0;
+
+    stopBtn.classList.toggle('active', infinite);
+
+    if (infinite) {
+      runInfinite();
+    } else {
+      runTimed(secs);
+    }
+  }
+
+  // ── TIMED MODE ───────────────────────────────────────────────────────────────
+  function runTimed(secs) {
+    var n        = items.length;
+    var duration = secs * 1000;
+
+    // Calculate how far we need to scroll to fill the duration nicely.
+    // We target an average speed of ~600px/s (feels fast but readable).
+    // distance = speed * time, but we ease out, so actual avg is ~50% of peak.
+    // Peak speed pixels: duration_s * 600 * 2 (factor for easing)
+    var targetPx = Math.max(secs * 600, n * SLOT_H * 8); // at least 8 full cycles
+    // Round to nearest slot boundary
+    var targetSlots = Math.round(targetPx / SLOT_H);
+    // Ensure we land on a whole item cycle from CENTER
+    // slot at center at end = CENTER + targetSlots
+    // We want that mod n = some random winner
+    var winnerIdx = Math.floor(Math.random() * n);
+    var base = CENTER + targetSlots;
+    var mod  = ((winnerIdx - base) % n + n) % n;
+    var toSlot = base + mod;
+    var toY    = toSlot * SLOT_H;
+
+    // Build strip with enough slots
+    buildStrip(toSlot + VISIBLE + 5);
+
+    var fromY   = 0;
+    var startTs = null;
+
+    function easeOut(t) { return 1 - Math.pow(1 - t, 3.5); }
+
+    function frame(ts) {
+      if (!startTs) startTs = ts;
+      var t = Math.min((ts - startTs) / duration, 1);
+      var y = fromY + (toY - fromY) * easeOut(t);
+      currentY = y;
+      reelEl.style.transform = 'translateY(-' + y + 'px)';
+      highlightCenter(y);
+      if (t < 1) {
+        animId = requestAnimationFrame(frame);
+      } else {
+        currentY = toY;
+        reelEl.style.transform = 'translateY(-' + toY + 'px)';
+        highlightCenter(toY);
+        done(getWinnerText(toY));
+      }
+    }
+
+    animId = requestAnimationFrame(frame);
+  }
+
+  // ── INFINITE MODE ────────────────────────────────────────────────────────────
+  function runInfinite() {
+    var n = items.length;
+    // Build a large strip — enough for a long spin
+    buildStrip(n * 200);
+
+    var lastTs = null;
+
+    function frame(ts) {
+      if (!lastTs) lastTs = ts;
+      var delta = ts - lastTs;
+      lastTs = ts;
+
+      // Advance by TOP_SPEED px per 16ms frame (scale for actual delta)
+      currentY += TOP_SPEED * (delta / 16);
+      reelEl.style.transform = 'translateY(-' + currentY + 'px)';
+      highlightCenter(currentY);
+
+      if (!stopping) {
+        animId = requestAnimationFrame(frame);
+      } else {
+        // Begin deceleration from current position
+        beginDecel();
+      }
+    }
+
+    animId = requestAnimationFrame(frame);
+  }
+
+  // ── STOP (infinite mode) ─────────────────────────────────────────────────────
+  function stopSpin() {
+    var secs = parseFloat(durInput.value) || 0;
+    if (!spinning || secs !== 0 || stopping) return;
+    stopping = true;
+    stopBtn.classList.remove('active');
+    if (animId) cancelAnimationFrame(animId);
+    beginDecel();
+  }
+
+  function beginDecel() {
+    var n = items.length;
+    // Snap currentY to nearest slot boundary, then add DECEL_SLOTS more
+    // and align to a slot boundary so we land cleanly
+    var fromY     = currentY;
+    var fromSlot  = Math.ceil(fromY / SLOT_H);  // next slot from current pos
+    var toSlot    = fromSlot + DECEL_SLOTS;
+    // Round toSlot so center slot is a valid item slot (already true since strip repeats)
+    var toY       = toSlot * SLOT_H;
+
+    // Make sure strip is long enough
+    if (toSlot + VISIBLE + 5 > stripLen) {
+      // Extend strip
+      var n2 = items.length;
+      var extra = (toSlot + VISIBLE + 20) - stripLen;
+      extra = Math.ceil(extra / n2) * n2;
+      for (var i = 0; i < extra; i++) {
+        var div = document.createElement('div');
+        div.className = 'slot-item';
+        div.textContent = items[(stripLen + i) % n2];
+        reelEl.appendChild(div);
+      }
+      stripLen += extra;
+    }
+
+    var duration = 1800; // deceleration time in ms
+    var startTs  = null;
+
+    function easeOut(t) { return 1 - Math.pow(1 - t, 3); }
+
+    function frame(ts) {
+      if (!startTs) startTs = ts;
+      var t = Math.min((ts - startTs) / duration, 1);
+      var y = fromY + (toY - fromY) * easeOut(t);
+      currentY = y;
+      reelEl.style.transform = 'translateY(-' + y + 'px)';
+      highlightCenter(y);
+      if (t < 1) {
+        animId = requestAnimationFrame(frame);
+      } else {
+        currentY = toY;
+        reelEl.style.transform = 'translateY(-' + toY + 'px)';
+        highlightCenter(toY);
+        done(getWinnerText(toY));
+      }
+    }
+
+    animId = requestAnimationFrame(frame);
+  }
+
+  // ── Done ─────────────────────────────────────────────────────────────────────
+  function done(winnerText) {
+    spinning = false;
+    stopping = false;
+    spinBtn.disabled = items.length < 2;
+    stopBtn.classList.remove('active');
+
+    var safe = winnerText.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    winnerBox.innerHTML = '<span class="winner-label">Winner</span>'
+                        + '<span class="winner-name reveal">' + safe + '</span>';
+  }
+
+  // ── Init ─────────────────────────────────────────────────────────────────────
+  reelEl.innerHTML = '';
+  for (var k = 0; k < VISIBLE; k++) {
+    var d = document.createElement('div');
+    d.className = 'slot-item';
+    d.textContent = '—';
+    reelEl.appendChild(d);
+  }
+</script>
+</body>
+</html>
